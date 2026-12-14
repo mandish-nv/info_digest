@@ -1,30 +1,10 @@
+"""Extract clean body text from uploaded .txt, .docx and .pdf documents."""
 import io
 import docx
-from fastapi import HTTPException, status
 import re
 import fitz  # PyMuPDF
-from collections import OrderedDict
 
-def remove_redundant_sentences(text):
-    sentences = text.split(". ")
-    seen = OrderedDict()
-    for s in sentences:
-        s_clean = s.strip().lower()
-        if s_clean not in seen:
-            seen[s_clean] = s
-    return ". ".join(seen.values())
-
-def capitalize_sentences(text: str) -> str:
-    """Capitalizes the first letter of each sentence in a given string."""
-    if not text:
-        return ""
-    
-    # Capitalize the very first letter of the string
-    text = text[0].upper() + text[1:] if text[0].islower() else text
-    
-    # Regex to find a period, question mark, or exclamation mark followed by a space and a lowercase letter
-    # and replace the lowercase letter with its uppercase version.
-    return re.sub(r'([.?!])\s*([a-z])', lambda x: x.group(1) + ' ' + x.group(2).upper(), text)
+from app.core.exceptions import DocumentParseError
 
 def get_file_extension(filename: str) -> str:
     return filename.split('.')[-1].lower()
@@ -128,15 +108,9 @@ def extract_text_from_docx(file_stream: io.BytesIO) -> str:
         return "\n".join(main_content_paragraphs)
 
     except docx.opc.exceptions.PackageNotFoundError as e:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Could not open DOCX file. It might be corrupted or not a valid .docx format: {e}"
-        )
+        raise DocumentParseError(f"Could not open DOCX file. It might be corrupted or not a valid .docx format: {e}")
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Could not process DOCX file: {e}. Ensure it's a valid .docx format and not password-protected."
-        )
+        raise DocumentParseError(f"Could not process DOCX file: {e}. Ensure it's a valid .docx format and not password-protected.")
 
 def extract_text_from_pdf(file_stream: io.BytesIO) -> str:
     main_content_lines = []
@@ -318,12 +292,28 @@ def extract_text_from_pdf(file_stream: io.BytesIO) -> str:
         return final_text
 
     except fitz.FileDataError as e:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Could not open PDF file. It might be corrupted or not a valid PDF format: {e}"
-        )
+        raise DocumentParseError(f"Could not open PDF file. It might be corrupted or not a valid PDF format: {e}")
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Could not process PDF file: {e}. Ensure it's a valid PDF format and not password-protected."
+        raise DocumentParseError(f"Could not process PDF file: {e}. Ensure it's a valid PDF format and not password-protected.")
+
+
+ALLOWED_EXTENSIONS = {"txt", "pdf", "docx"}
+
+
+def extract_text(filename: str, contents: bytes) -> str:
+    """Dispatch to the right extractor based on the file extension."""
+    extension = get_file_extension(filename)
+    if extension not in ALLOWED_EXTENSIONS:
+        raise DocumentParseError(
+            f"Invalid file extension: .{extension}. Only .txt, .pdf, and .docx are allowed."
         )
+    if extension == "txt":
+        try:
+            return contents.decode("utf-8")
+        except UnicodeDecodeError as e:
+            raise DocumentParseError(
+                "Could not decode text file with UTF-8. Please ensure it's a valid text file."
+            ) from e
+    if extension == "docx":
+        return extract_text_from_docx(io.BytesIO(contents))
+    return extract_text_from_pdf(io.BytesIO(contents))

@@ -1,3 +1,4 @@
+"""Extractive summarization: custom TF-IDF + cosine similarity + KNN graph + PageRank (TextRank-style)."""
 import string
 import math
 from collections import Counter
@@ -271,7 +272,9 @@ class TextRankSummarizer:
             # for edge in graph_edges:
             #     print(f"  {edge[0]} <-> {edge[1]} | Similarity: {edge[2]:.4f}")
         else:
-            return(f"No relationships found with K={k_neighbors_effective}. Check your K value or data.")
+            # No similar sentence pairs (e.g. a single sentence): return an empty graph so
+            # summarize() falls back to its "could not generate" message instead of crashing.
+            return nx.Graph()
 
         # print("\n--- Graph Adjacency Matrix (Relative Thresholding with similarities as weights) ---")
         graph_adj_df_relative = pd.DataFrame(graph_adjacency_matrix_relative, index=doc_labels, columns=doc_labels)
@@ -508,13 +511,11 @@ def get_top_n_tfidf_words(summarizer, n=10):
     
     return dict(sorted_words[:n])
 
-def Extractive_Summarizer(input_text: str, ratio: float, selectedOptionValue:str):
-    # tfidf_vectorizer = TFIDFVectorizer(norm='l2')
-    # tfidf_vectors=tfidf_vectorizer.fit_transform(sentences)
-    
+def extractive_summarize(input_text: str, selected_option: str):
+    """Return (summary, {keyword: score}) for the given text and length option."""
     summarizer = TextRankSummarizer()  
     
-    summary = summarizer.summarize(input_text, selectedOptionValue = selectedOptionValue)
+    summary = summarizer.summarize(input_text, selectedOptionValue=selected_option)
     top_n_nouns = get_top_n_tfidf_words(summarizer,n = 10)
 
     return summary, top_n_nouns
