@@ -1,15 +1,15 @@
 {
-  "name": "server",
+  "name": "infodigest-backend",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "src/server.js",
   "scripts": {
-    "start": "node server.js",
-    "devStart": "nodemon server.js"
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": "",
+  "description": "InfoDigest Express API: auth, users, summaries, analytics; proxies summarization to the FastAPI ML service.",
   "dependencies": {
     "axios": "^1.10.0",
     "bcrypt": "^6.0.0",
@@ -17,11 +17,14 @@
     "dotenv": "^16.5.0",
     "express": "^5.1.0",
     "form-data": "^4.0.3",
+    "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.15.2",
-    "multer": "^2.0.1",
-    "path": "^0.12.7"
+    "multer": "^2.0.1"
   },
   "devDependencies": {
     "nodemon": "^3.1.10"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }
