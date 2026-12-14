@@ -1,1 +1,33 @@
+# Dependencies
 node_modules/
+
+# Environment files (keep the examples)
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Backend runtime uploads
+backend/uploads/
+
+# ML model weights & training artifacts
+ml-service/models/*
+!ml-service/models/.gitkeep
+ml-service/research/results/
+ml-service/research/temp/
+ml-service/research/tokenized_dataset/
+ml-service/research/longt5_best_model/
+
+# Local assistant notes
+CLAUDE.md
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
