@@ -1,23 +1,12 @@
-Frontend:
-cd frontend
-npm run dev
+# Dev notes
 
-Backend:
-cd backend 
-npm run devStart
+Run instructions now live in the README ("Getting Started"). Quick reference:
 
-FastAPI:
-conda activate testInfo
-cd python-api
-uvicorn main:app --reload
-
-
-main:app: Refers to the app object in main.py.
---host 0.0.0.0: Makes the server accessible externally (useful in Docker or network environments).
---port 5001: Runs FastAPI on port 5001 (Node.js will typically be on 5000 or 8080).
---reload: Automatically reloads the server on code changes (great for development).
-You should now be able to access your FastAPI documentation at http://localhost:5001/docs.
-
+```
+ml-service:  cd ml-service && uvicorn app.main:app --reload --port 8000   # docs: http://localhost:8000/docs
+backend:     cd backend && npm run dev                                     # http://localhost:5000/api/v1
+frontend:    cd frontend && npm run dev                                    # http://localhost:5173
+```
 
 IMPLEMENT:
   Highlight original text?
@@ -28,4 +17,3 @@ IMPLEMENT:
   OPTIONAL:
   summary length: numeric -> string
   modify user roles: user, admin, superAdmin
-  fix backend structure
