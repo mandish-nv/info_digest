@@ -1,24 +1,16 @@
-import { useState, useRef, useEffect } from "react";
-import axios from "axios";
+import { useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import StatusBar from '../components/statusBar';
-import '../css/Register.css';
-import Footer from "../components/footer";
+import { register as registerRequest } from "../api/auth";
+import StatusBar from "../components/StatusBar";
+import "../styles/Register.css";
+import Footer from "../components/Footer";
 
-export default function Register() {
+export default function RegisterPage() {
   const [formErrors, setFormErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
   const [showRepassword, setShowRepassword] = useState(false);
   const fileInputRef = useRef(null);
   const navigate = useNavigate();
-
-  const isLoggedIn = (sessionStorage.getItem("login") || localStorage.getItem("login")) ? true : false;
-  useEffect(() => {
-    if (isLoggedIn) {
-      sessionStorage.setItem("login", localStorage.getItem("login"));
-      navigate('/')
-    }
-  }, [])
 
   const [regInfo, setRegInfo] = useState({
     fullName: "",
@@ -56,39 +48,31 @@ export default function Register() {
       setFormErrors(errors);
     } else {
       try {
-        const res = await axios.post("http://localhost:5000/register", regInfo);
-        console.log("res.data:", res.data);
-        if (res.data === "userName and email already exists.") {
-          errors.userName = "userName already exists.";
-          errors.email = "email already exists.";
-          setFormErrors(errors);
-        } else if (res.data === "userName already exists.") {
-          errors.userName = "userName already exists.";
-          setFormErrors(errors);
-        } else if (res.data === "email already exists.") {
-          errors.email = "email already exists.";
-          setFormErrors(errors);
-        } else if (res.data === "Registered successfully!") {
-          setRegInfo({
-            fullName: "",
-            userName: "",
-            gender: "",
-            dob: "",
-            email: "",
-            password: "",
-            repassword: "",
-            profilePicture: null,
-          });
-          setFormErrors({});
-          fileInputRef.current.value = "";
-
-          console.log("Navigating to /register-status...");
-          navigate("/register-status");
-        } else {
-          alert("Error occured!");
-        }
+        // eslint-disable-next-line no-unused-vars
+        const { repassword, ...payload } = regInfo;
+        await registerRequest(payload);
+        setRegInfo({
+          fullName: "",
+          userName: "",
+          gender: "",
+          dob: "",
+          email: "",
+          password: "",
+          repassword: "",
+          profilePicture: null,
+        });
+        setFormErrors({});
+        fileInputRef.current.value = "";
+        navigate("/register-status");
       } catch (err) {
-        alert("Registration failed.");
+        const message = err.response?.data?.message;
+        if (err.response?.status === 409) {
+          if (message.includes("userName")) errors.userName = "userName already exists.";
+          if (message.includes("email")) errors.email = "email already exists.";
+          setFormErrors(errors);
+        } else {
+          alert("Registration failed.");
+        }
       }
     }
   };

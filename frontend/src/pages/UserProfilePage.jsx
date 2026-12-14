@@ -1,135 +1,64 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import axios from "axios";
-import StatusBar from "../components/statusBar";
-import SummaryCard from "../components/summaryCard";
+import { getErrorMessage } from "../api/client";
+import { getUser, getUserSummaries } from "../api/users";
+import useSession from "../hooks/useSession";
+import StatusBar from "../components/StatusBar";
+import SummaryCard from "../components/SummaryCard";
+import Footer from "../components/Footer";
+import "../styles/UserProfile.css";
 
-import "../css/userProfile.css"; // Ensure this import is present
-import Footer from "../components/footer";
-
-export default function UserProfile() {
+export default function UserProfilePage() {
   const { id } = useParams();
+  const { user } = useSession();
   const [userProfile, setUserProfile] = useState(null);
   const [summaries, setSummaries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [summaryError, setSummaryError] = useState(null);
-  const [adminAccessFlag, setAdminAccessFlag] = useState(false);
-  const [showPopup, setShowPopup] = useState(false);
 
-  const togglePopup = () => {
-    setShowPopup(!showPopup);
-  };
-
-  const loggedInUser = sessionStorage.getItem("login");
+  // Viewing another user's profile is enforced server-side (self or admin only).
+  const profileIdToFetch = id || user?._id;
 
   useEffect(() => {
-    const currentLoginId =
-      sessionStorage.getItem("login") || localStorage.getItem("login");
-
-    if (currentLoginId) {
-      localStorage.setItem("currentUser", currentLoginId);
-      sessionStorage.setItem("login", currentLoginId);
-    } else {
-      localStorage.removeItem("currentUser");
+    if (!profileIdToFetch) {
+      setError("No user ID provided or logged in to display a profile.");
+      setLoading(false);
+      return;
     }
-  }, [loggedInUser]);
 
-  useEffect(() => {
-    const checkAdminStatus = async () => {
-      try {
-        if (loggedInUser) {
-          const res = await axios.get(
-            `http://localhost:5000/adminStatus/${loggedInUser}`
-          );
-          setAdminAccessFlag(res.data);
-        } else {
-          setAdminAccessFlag(false);
-          console.log("Not logged in");
-        }
-      } catch (error) {
-        console.error("Error fetching admin status:", error);
-        setAdminAccessFlag(false);
-      }
-    };
-    checkAdminStatus();
-  }, [loggedInUser]);
-
-  useEffect(() => {
     const fetchUserProfile = async () => {
       setLoading(true);
       setError(null);
       setSummaryError(null);
-      let profileIdToFetch = null;
-      const loggedInUser =
-        sessionStorage.getItem("login") || localStorage.getItem("login");
-      if (loggedInUser) {
-        localStorage.setItem("currentUser", loggedInUser);
-        sessionStorage.setItem("login", loggedInUser);
-      } else {
-        localStorage.removeItem("currentUser");
-      }
 
-      if (id) {
-        if (id === loggedInUser) {
-          profileIdToFetch = loggedInUser;
-        } else {
-          profileIdToFetch = id;
-          if (!adminAccessFlag) {
-            setError("You are not authorized to view this page.");
-            setLoading(false);
-            return;
-          }
-        }
-      } else if (loggedInUser) {
-        profileIdToFetch = loggedInUser;
-      } else {
-        setError("No user ID provided or logged in to display a profile.");
+      try {
+        setUserProfile(await getUser(profileIdToFetch));
+      } catch (err) {
+        console.error("Error fetching profile:", err);
+        setError(
+          err.response?.status === 403
+            ? "You are not authorized to view this page."
+            : getErrorMessage(err, "An unexpected error occurred.")
+        );
         setLoading(false);
         return;
       }
-      try {
-        setLoading(true);
-        setError(null);
-
-        const profileResponse = await axios.get(
-          `http://localhost:5000/findById/${profileIdToFetch}`
-        );
-        setUserProfile(profileResponse.data);
-      } catch (err) {
-        console.error("Error fetching data:", err);
-        setError(
-          err.response?.data?.message ||
-            err.message ||
-            "An unexpected error occurred."
-        );
-      } finally {
-        setLoading(false);
-      }
 
       try {
-        setLoading(true);
-        setError(null);
-        setSummaryError(null);
-        const summariesResponse = await axios.get(
-          `http://localhost:5000/retrieveSummary/${profileIdToFetch}`
-        );
-        setSummaries(summariesResponse.data);
+        const data = await getUserSummaries(profileIdToFetch);
+        setSummaries(data);
+        if (data.length === 0) setSummaryError("No summary available");
       } catch (err) {
-        if (err.response && err.response.status === 404) {
-          // Corrected access to status
-          setSummaryError("No summary available");
-        } else {
-          setSummaryError(
-            "An unexpected error occurred while retrieving summary."
-          );
-        }
+        console.error("Error fetching summaries:", err);
+        setSummaryError("An unexpected error occurred while retrieving summary.");
       } finally {
         setLoading(false);
       }
     };
+
     fetchUserProfile();
-  }, [adminAccessFlag, id]);
+  }, [profileIdToFetch]);
 
   if (loading) {
     return <div className="user-profile-loading">Loading user profile...</div>;

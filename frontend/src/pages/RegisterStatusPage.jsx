@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom";
-import StatusBar from "../components/statusBar";
-import Footer from "../components/footer";
+import StatusBar from "../components/StatusBar";
+import Footer from "../components/Footer";
 
-export default function RegisterStatus(){
+export default function RegisterStatusPage(){
   return(
     <div>
     <div style={{

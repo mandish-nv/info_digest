@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import '../css/SummaryCard.css';
+import '../styles/SummaryCard.css';
 
 function SummaryCard({ summary }) {
   const [showPopup, setShowPopup] = useState(false);

@@ -1,24 +1,20 @@
-import { useState, useEffect } from "react";
-import axios from "axios";
-import { Link, Navigate, useNavigate } from "react-router";
-import '../css/Login.css';
-import StatusBar from "../components/statusBar";
-import Footer from "../components/footer";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { login as loginRequest } from "../api/auth";
+import { saveSession } from "../utils/session";
+import "../styles/Login.css";
+import StatusBar from "../components/StatusBar";
+import Footer from "../components/Footer";
 
-export default function Login({ value }) {
+export default function LoginPage() {
   const [formErrors, setFormErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
   const [loginInfo, setLoginInfo] = useState({ userName: "", password: "" });
-  const [check, setCheck] = useState(false);
+  // "Remember me" is on by default (the checkbox below is currently hidden),
+  // matching the previous behaviour of staying logged in across browser restarts.
+  // eslint-disable-next-line no-unused-vars -- setCheck is used by the hidden checkbox
+  const [check, setCheck] = useState(true);
   const navigate = useNavigate();
-
-  const isLoggedIn = (sessionStorage.getItem("login") || localStorage.getItem("login")) ? true : false;
-  useEffect(() => {
-    if (isLoggedIn) {
-      sessionStorage.setItem("login", localStorage.getItem("login"));
-      navigate('/')
-    }
-  }, [])
 
   const handleChange = (event, name) => {
     setLoginInfo({ ...loginInfo, [name]: event.target.value });
@@ -39,34 +35,19 @@ export default function Login({ value }) {
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
     } else {
-      const res1 = await axios.post("http://localhost:5000/login", loginInfo);
-      if (res1.data === "Logged in successfully!") {
-        console.log("Logged in successfully!");
-        const res2 = await axios.get(
-          `http://localhost:5000/findUserOrEmail/${loginInfo.userName}`
-        );
-        const userId = res2.data;
-        localStorage.setItem("currentUser", (userId));
-        if (check) {
-          sessionStorage.setItem("login", (userId));
-          localStorage.setItem("login", (userId));
-        } else {
-          sessionStorage.setItem("login", (userId));
-        }
-        console.log(userId)
+      try {
+        const { token, user } = await loginRequest(loginInfo);
+        saveSession({ token, user }, check);
         navigate("/");
-      } else if (res1.data === "User not found.") {
-        setFormErrors((prevErrors) => ({
-          ...prevErrors,
-          userName: "User not found.",
-        }));
-      } else if (res1.data === "Incorrect password.") {
-        setFormErrors((prevErrors) => ({
-          ...prevErrors,
-          password: "Incorrect password.",
-        }));
-      } else {
-        alert("Error occured");
+      } catch (err) {
+        const message = err.response?.data?.message;
+        if (message === "User not found.") {
+          setFormErrors((prevErrors) => ({ ...prevErrors, userName: message }));
+        } else if (message === "Incorrect password.") {
+          setFormErrors((prevErrors) => ({ ...prevErrors, password: message }));
+        } else {
+          alert("Error occured");
+        }
       }
     }
   };
