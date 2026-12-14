@@ -9,7 +9,7 @@ function readToken(req) {
 }
 
 async function resolveUser(token) {
-  const payload = jwt.verify(token, env.jwtSecret);
+  const payload = jwt.verify(token, env.jwtSecret, { algorithms: ["HS256"] });
   return User.findById(payload.sub).select("-password");
 }
 

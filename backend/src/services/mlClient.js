@@ -7,6 +7,7 @@ const ApiError = require("../utils/ApiError");
 
 const client = axios.create({
   baseURL: env.mlServiceUrl,
+  timeout: env.mlTimeoutMs, // abstractive generation on CPU can take a while
   maxContentLength: Infinity,
   maxBodyLength: Infinity,
 });
@@ -19,7 +20,20 @@ function toApiError(error) {
       typeof detail === "string" ? detail : detail ? JSON.stringify(detail) : "Summarizer service error.";
     return new ApiError(status, message);
   }
+  if (error.code === "ECONNABORTED") {
+    return new ApiError(504, "The summarizer service took too long to respond.");
+  }
   return new ApiError(502, "Failed to communicate with Python summarizer service");
+}
+
+/** Returns the ML service health payload, or null when it is unreachable. */
+async function health() {
+  try {
+    const { data } = await client.get("/health", { timeout: 3000 });
+    return data;
+  } catch {
+    return null;
+  }
 }
 
 async function summarizeText({ text, ratio, selectedOptionValue, summaryType }) {
@@ -56,4 +70,4 @@ async function summarizeFile(file, { ratio, selectedOptionValue, summaryType }) 
   }
 }
 
-module.exports = { summarizeText, summarizeFile };
+module.exports = { summarizeText, summarizeFile, health };

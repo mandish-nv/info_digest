@@ -5,8 +5,6 @@ import { getErrorMessage } from "../api/client";
 import useSession from "../hooks/useSession";
 import "../styles/TextSummarizer.css";
 
-let summaryId;
-
 export default function TextSummarizer() {
   const [text, setText] = useState("");
   const [summarizeResult, setSummarizeResult] = useState("");
@@ -29,6 +27,8 @@ export default function TextSummarizer() {
   const summaryResultsRef = useRef(null);
 
   const { isLoggedIn: loggedInUser } = useSession();
+  // Id of the summary saved for the current result (null for guests or if saving failed).
+  const summaryIdRef = useRef(null);
 
   const summaryOptions = [
     { label: "Very Short", ratio: 0.05, value: "very_short" },
@@ -81,6 +81,7 @@ export default function TextSummarizer() {
     setSummaryWordCount(0);
     setKeywords([]);
     setOriginalContentText(""); // Clear previous original text
+    summaryIdRef.current = null;
 
     let data;
     try {
@@ -136,9 +137,9 @@ export default function TextSummarizer() {
         };
         try {
           const res = await createSummary(summaryData);
-          summaryId = res.summary._id;
+          summaryIdRef.current = res.summary._id;
           if (inputMedium === "file") {
-            await attachSummaryFile(summaryId, uploadedFile);
+            await attachSummaryFile(summaryIdRef.current, uploadedFile);
           }
           // Using a custom modal/message box instead of alert()
           showCustomMessage(res.message);
@@ -170,9 +171,12 @@ export default function TextSummarizer() {
   };
 
   const submitFeedback = async () => {
-    console.log("Submit feedback button");
+    if (!loggedInUser || !summaryIdRef.current) {
+      showCustomMessage("Please log in to rate summaries. Ratings are saved with your summary history.");
+      return;
+    }
     try {
-      const res = await updateFeedback(summaryId, selectedRating);
+      const res = await updateFeedback(summaryIdRef.current, selectedRating);
       showCustomMessage(res.message);
     } catch (err) {
       console.error(
@@ -198,17 +202,18 @@ export default function TextSummarizer() {
   const showCustomMessage = (message) => {
     const messageBox = document.createElement("div");
     messageBox.className = "custom-message-box";
-    messageBox.innerHTML = `
-      <div class="custom-message-content">
-        <p>${message}</p>
-        <button class="custom-message-button">OK</button>
-      </div>
-    `;
+    // Built with textContent (not innerHTML) so server/file-name text can't inject HTML.
+    const content = document.createElement("div");
+    content.className = "custom-message-content";
+    const text = document.createElement("p");
+    text.textContent = message;
+    const button = document.createElement("button");
+    button.className = "custom-message-button";
+    button.textContent = "OK";
+    button.onclick = () => messageBox.remove();
+    content.append(text, button);
+    messageBox.append(content);
     document.body.appendChild(messageBox);
-
-    messageBox.querySelector(".custom-message-button").onclick = () => {
-      document.body.removeChild(messageBox);
-    };
   };
 
   const handleCopySummary = async () => {
