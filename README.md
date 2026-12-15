@@ -178,6 +178,29 @@ info_digest/
 
 Start order: MongoDB → ML service → backend → frontend. The backend refuses to start without MongoDB, and reports `"mlService": "unreachable"` until FastAPI is up.
 
+### Run with Docker (development)
+**Prerequisites:** Docker with Compose v2. You don't need Node, Python, MongoDB or NLTK on the host.
+
+```bash
+cp .env.example .env          # optional: set JWT_SECRET / host ports
+docker compose up --build
+```
+
+| Service | URL |
+| :--- | :--- |
+| Frontend (Vite) | http://localhost:5173 |
+| API health | http://localhost:5000/api/v1/health |
+| ML docs | http://localhost:8000/docs |
+| MongoDB | `mongodb://localhost:27017/omni_digest` (Compass) |
+
+- **Hot reload:** each service's source is bind-mounted. Vite HMR, nodemon and `uvicorn --reload` pick up edits.
+- **Model weights:** put LongT5 in `ml-service/models/longt5_best_model/` on the host, then restart `ml-service`. Without it, abstractive returns 503.
+- **Env:** compose sets the connection settings (`MONGO_URI`, `ML_SERVICE_URL`, …), and they take precedence over the per-service `.env` files.
+- **Data:** MongoDB lives in the `mongo-data` volume. Uploaded files go to `backend/uploads/` on the host. `docker compose down -v` wipes the database.
+- **First admin:** `docker compose exec mongo mongosh omni_digest --eval 'db.users.updateOne({userName:"<name>"},{$set:{adminAccess:true}})'`
+- **Dependency changes:** after editing `package.json` or `requirements.txt`, run `docker compose up -d --build --renew-anon-volumes`. `node_modules` lives in an anonymous volume, so a plain rebuild keeps the old one.
+- **Edits not detected?** Add `CHOKIDAR_USEPOLLING=true` (Node services) or `WATCHFILES_FORCE_POLLING=true` (ml-service) to that service's `environment`.
+
 ## Environment Configuration
 Each service reads its own `.env` file. **Only the `.env.example` files are committed**; real `.env` files are gitignored. When you add a new variable, add it to the matching `.env.example` with a safe placeholder.
 
