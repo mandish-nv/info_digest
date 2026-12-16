@@ -7,7 +7,9 @@ import {
   Tooltip,
   Legend,
 } from "recharts";
-import "../css/Analytics.css"; // Import the CSS file
+import { getAnalytics } from "../../api/analytics";
+import { getErrorMessage } from "../../api/client";
+import "../../styles/Analytics.css";
 
 const lengthLabels = {
   0: "Very Short",
@@ -36,16 +38,11 @@ const [error, setError] = useState(null);
 useEffect(() => {
   const fetchAnalytics = async () => {
     try {
-      const response = await fetch("http://localhost:5000/analytics");
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-      const data = await response.json();
-      setAnalyticsData(data);
+      setAnalyticsData(await getAnalytics());
     } catch (err) {
       console.error("Failed to fetch analytics:", err);
       setError(
-        `Failed to load analytics data: ${err.message}. Please ensure your backend is running and accessible at http://localhost:5000/analytics.`
+        `Failed to load analytics data: ${getErrorMessage(err)}. Please ensure the backend is running.`
       );
     } finally {
       setLoading(false);

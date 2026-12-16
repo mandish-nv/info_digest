@@ -1,12 +1,12 @@
-import StatusBar from "../components/statusBar";
-import { useEffect, useState } from "react";
-import ManageUsers from "./manageUsers";
-import ViewAnalytics from "./viewAnalytics";
-import ManageAiModels from "./manageAiModels";
-import '../css/AdminPanel.css'; // Import the CSS file
-import Footer from "../components/footer";
+import { useState } from "react";
+import StatusBar from "../../components/StatusBar";
+import Footer from "../../components/Footer";
+import ManageUsers from "./ManageUsers";
+import ViewAnalytics from "./ViewAnalytics";
+import ManageAiModels from "./ManageAiModels";
+import "../../styles/AdminPanel.css";
 
-export default function AdminPanel(){
+export default function AdminPanelPage(){
   const [currentPage, setCurrentPage] = useState("none");
 
   return(

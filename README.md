@@ -69,15 +69,83 @@ Core Technologies (MERN + Python)
 * Diagraming Tool: Draw io
 
 ## Project Structure
-The repository is organized into three main directories:
-InfoDigest/
-├── backend/            # Express.js server (user auth, routing, general logic)
-├── frontend/           # React.js client (user interface)
-├── python-api/         # FastAPI server and trained intelligent models
-└── README.md
+InfoDigest is a MERN application (MongoDB, Express, React, Node.js) backed by a FastAPI microservice for the summarization models. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for diagrams.
+
+```
+info_digest/
+├── backend/                 # Express API (Node.js): auth, users, summaries, analytics
+│   └── src/
+│       ├── config/          # env + MongoDB connection
+│       ├── models/          # Mongoose schemas (User, Summary)
+│       ├── routes/          # /api/v1 route definitions
+│       ├── controllers/     # request → service → response
+│       ├── services/        # business logic, ML service client
+│       ├── middleware/      # JWT auth, uploads, validation, errors
+│       └── utils/
+├── frontend/                # React (Vite) client
+│   └── src/
+│       ├── api/             # axios client + one module per resource
+│       ├── components/      # shared UI, route guards
+│       ├── hooks/           # useSession
+│       ├── pages/           # routed pages (admin/ for the admin panel)
+│       ├── styles/          # CSS
+│       └── utils/           # session storage helpers
+├── ml-service/              # FastAPI summarization microservice
+│   ├── app/
+│   │   ├── api/v1/          # /api/v1/summarize/*, /api/v1/health
+│   │   ├── core/            # settings, exceptions
+│   │   ├── schemas/         # Pydantic models
+│   │   ├── services/        # extractive, abstractive (LongT5), document parsing
+│   │   └── utils/
+│   ├── models/              # put longt5_best_model/ here (gitignored)
+│   └── research/            # training notebooks and logs
+└── docs/
+```
+
+## Getting Started
+
+**Prerequisites:** Node.js 18+, Python 3.10+, MongoDB running locally (or a connection string).
+
+1. **Environment files.** Copy each `.env.example` to `.env` and fill it in:
+   `backend/.env` (set `MONGO_URI` and a strong `JWT_SECRET`), `frontend/.env`, `ml-service/.env`.
+2. **ML service** (port 8000):
+   ```bash
+   cd ml-service
+   python -m venv .venv && source .venv/bin/activate   # or: conda activate <env>
+   pip install -r requirements.txt
+   python -c "import nltk; [nltk.download(p) for p in ['punkt','punkt_tab','stopwords','wordnet','averaged_perceptron_tagger','averaged_perceptron_tagger_eng']]"
+   uvicorn app.main:app --reload --port 8000
+   ```
+   Place the fine-tuned model at `ml-service/models/longt5_best_model/` (or set `MODEL_PATH`). Without it, the service still runs: extractive summaries work and abstractive requests return `503`. API docs: http://localhost:8000/docs
+3. **Backend** (port 5000):
+   ```bash
+   cd backend && npm install && npm run dev
+   ```
+4. **Frontend** (port 5173):
+   ```bash
+   cd frontend && npm install && npm run dev
+   ```
+
+## API Overview (Express, `/api/v1`)
+| Method | Path | Access | Purpose |
+| :--- | :--- | :--- | :--- |
+| POST | `/auth/register` | public | Create an account |
+| POST | `/auth/login` | public | Log in with username or email → `{ token, user }` |
+| GET | `/auth/me` | user | Current user |
+| GET | `/users` | admin | List users |
+| GET | `/users/:id` | self / admin | User profile |
+| GET | `/users/:id/summaries` | self / admin | A user's summary history |
+| PATCH | `/users/:id/admin-access` | admin | Grant or revoke admin access |
+| POST | `/summarize/text` | public | Summarize raw text |
+| POST | `/summarize/file` | public | Summarize a `.txt` / `.pdf` / `.docx` file (field `summaryFile`) |
+| POST | `/summaries` | user | Save a summary to history |
+| POST | `/summaries/:id/file` | owner | Attach the source file |
+| PATCH | `/summaries/:id/feedback` | owner | Rate a summary (1–5) |
+| GET | `/analytics` | admin | Aggregated usage statistics |
+
+Authenticated requests send `Authorization: Bearer <token>`.
 
 ## Datasets & Models
-Component,Dataset,Purpose
 | Component | Dataset | Purpose |
 | :--- | :--- | :--- |
 | **Training Dataset** | `ccdv/arxiv-summarization` | Used to train the abstractive and extractive models. |

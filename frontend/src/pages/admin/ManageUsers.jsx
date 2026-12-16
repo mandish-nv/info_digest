@@ -1,6 +1,7 @@
-import axios from "axios";
 import { useEffect, useState } from "react";
-import '../css/ManageUsers.css'; // Import the CSS file
+import { listUsers, setAdminAccess } from "../../api/users";
+import useSession from "../../hooks/useSession";
+import "../../styles/ManageUsers.css";
 
 export default function ManageUsers() {
   const [userType, setUserType] = useState("all");
@@ -10,13 +11,12 @@ export default function ManageUsers() {
   const [showAccessModal, setShowAccessModal] = useState(false);
   const [selectedUserForAccess, setSelectedUserForAccess] = useState(null);
 
-  const loggedInUser = sessionStorage.getItem("login");
+  const loggedInUser = useSession().user?._id;
 
   useEffect(() => {
     const fetchUsers = async () => {
       try {
-        const response = await axios.get("http://localhost:5000/users");
-        setUsers(response.data);
+        setUsers(await listUsers());
       } catch (err) {
         setError("Failed to fetch users. Please try again later.");
         console.error("Error fetching users:", err);
@@ -59,28 +59,20 @@ export default function ManageUsers() {
 
   const handleConfirmAccessChange = async (userId, newAdminStatus) => {
     try {
-      const res = await axios.put(
-        `http://localhost:5000/users/${userId}/adminAccess`,
-        {
-          adminAccess: newAdminStatus,
-        }
+      await setAdminAccess(userId, newAdminStatus);
+      setUsers((prevUsers) =>
+        prevUsers.map((user) =>
+          user._id === userId
+            ? { ...user, adminAccess: newAdminStatus }
+            : user
+        )
       );
-
-      if (res.status === 200) {
-        setUsers((prevUsers) =>
-          prevUsers.map((user) =>
-            user._id === userId
-              ? { ...user, adminAccess: newAdminStatus }
-              : user
-          )
-        );
-        console.log(
-          `User ${userId} admin access updated to: ${newAdminStatus}`
-        );
-        alert(
-          `User access updated to ${newAdminStatus ? "Admin" : "Default User"}.`
-        );
-      }
+      console.log(
+        `User ${userId} admin access updated to: ${newAdminStatus}`
+      );
+      alert(
+        `User access updated to ${newAdminStatus ? "Admin" : "Default User"}.`
+      );
     } catch (err) {
       console.error(`Error updating access for user ${userId}:`, err);
       alert(`Failed to update access for user ${userId}.`);

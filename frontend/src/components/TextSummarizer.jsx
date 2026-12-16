@@ -1,6 +1,9 @@
-import React, { useState, useRef, useEffect } from "react";
-import axios from "axios";
-import "../css/TextSummarizer.css"; // Import the CSS file
+import { useState, useRef, useEffect } from "react";
+import { summarizeFile, summarizeText } from "../api/summarize";
+import { attachSummaryFile, createSummary, updateFeedback } from "../api/summaries";
+import { getErrorMessage } from "../api/client";
+import useSession from "../hooks/useSession";
+import "../styles/TextSummarizer.css";
 
 let summaryId;
 
@@ -25,11 +28,7 @@ export default function TextSummarizer() {
   // Create a ref for the summary results container
   const summaryResultsRef = useRef(null);
 
-  const NODE_JS_API_URL = "http://localhost:5000/api"; // This variable is not used in the provided code.
-
-  const loggedInUser = sessionStorage.getItem("login")
-    ? sessionStorage.getItem("login")
-    : false;
+  const { isLoggedIn: loggedInUser } = useSession();
 
   const summaryOptions = [
     { label: "Very Short", ratio: 0.05, value: "very_short" },
@@ -83,58 +82,40 @@ export default function TextSummarizer() {
     setKeywords([]);
     setOriginalContentText(""); // Clear previous original text
 
-    let response;
+    let data;
     try {
+      const options = { ratio, selectedOptionValue, summaryType };
       if (inputMedium === "text") {
-        response = await axios.post(
-          "http://localhost:5000/api/extractive-summary",
-          { text: text, ratio: ratio, selectedOptionValue: selectedOptionValue, summaryType: summaryType }
-        );
+        data = await summarizeText(text, options);
       } else if (inputMedium === "file") {
-        const formData = new FormData();
-        formData.append("summaryFile", uploadedFile); // 'summaryFile' must match the name in your Express Multer config
-        formData.append("ratio", ratio);
-        formData.append("selectedOptionValue", selectedOptionValue);
-        formData.append("summaryType", summaryType);
-
-        response = await axios.post(
-          "http://localhost:5000/api/extractive-summary-file",
-          formData,
-          {
-            headers: {
-              // This header is CRUCIAL for FormData to work correctly
-              // axios often sets this automatically, but explicitly defining it is safer.
-              "Content-Type": "multipart/form-data",
-            },
-          }
-        );
+        data = await summarizeFile(uploadedFile, options);
       } else {
         setError("Select an input medium");
         return;
       }
-      setSummarizeResult(response.data.summary);
-      setOriginalSentencesCount(response.data.original_length_sentences);
-      setSummarySentencesCount(response.data.summary_sentences_count);
-      setWordCount(response.data.originalWordCount);
-      setSummaryWordCount(response.data.summaryWordCount);
-      setKeywords(response.data.keywords);
-      setOriginalContentText(response.data.originalContentText); // Set original text
+      setSummarizeResult(data.summary);
+      setOriginalSentencesCount(data.original_length_sentences);
+      setSummarySentencesCount(data.summary_sentences_count);
+      setWordCount(data.originalWordCount);
+      setSummaryWordCount(data.summaryWordCount);
+      setKeywords(data.keywords);
+      setOriginalContentText(data.originalContentText); // Set original text
       setSelectedRating(null)
 
       if (loggedInUser) {
+        // user_id is taken from the auth token on the server.
         const summaryData = {
-          user_id: loggedInUser,
           originalContent: {
-            text: response.data.originalContentText,
-            wordCount: response.data.originalWordCount,
-            sentenceCount: response.data.original_length_sentences,
+            text: data.originalContentText,
+            wordCount: data.originalWordCount,
+            sentenceCount: data.original_length_sentences,
           },
           summarizedContent: {
-            text: response.data.summary,
-            wordCount: response.data.summaryWordCount,
-            sentenceCount: response.data.summary_sentences_count,
+            text: data.summary,
+            wordCount: data.summaryWordCount,
+            sentenceCount: data.summary_sentences_count,
           },
-          keywords: response.data.keywords,
+          keywords: data.keywords,
           feedback: selectedRating,
           summaryLength: selectedIndex,
           summaryType: summaryType,
@@ -154,38 +135,19 @@ export default function TextSummarizer() {
           },
         };
         try {
-          const res = await axios.post(
-            "http://localhost:5000/storeSummary",
-            summaryData
-          );
-          summaryId = res.data.summary._id;
+          const res = await createSummary(summaryData);
+          summaryId = res.summary._id;
           if (inputMedium === "file") {
-            const formData = new FormData();
-            formData.append("summaryFile", uploadedFile);
-            const res2 = await axios.post(
-              `http://localhost:5000/storeSummary/file/${summaryId}`,
-              formData,
-              {
-                headers: {
-                  // This header is CRUCIAL for FormData to work correctly
-                  // axios often sets this automatically, but explicitly defining it is safer.
-                  "Content-Type": "multipart/form-data",
-                },
-              }
-            );
+            await attachSummaryFile(summaryId, uploadedFile);
           }
           // Using a custom modal/message box instead of alert()
-          showCustomMessage(res.data.message);
+          showCustomMessage(res.message);
         } catch (err) {
           console.error(
             "Error saving summary",
             err.response ? err.response.data : err.message
           );
-          showCustomMessage(
-            `Error saving summary: ${
-              err.response ? err.response.data.error : err.message
-            }`
-          );
+          showCustomMessage(`Error saving summary: ${getErrorMessage(err)}`);
         }
       }
     } catch (err) {
@@ -194,9 +156,7 @@ export default function TextSummarizer() {
         err.response ? err.response.data : err.message
       );
       setError(
-        err.response
-          ? err.response.data.error || "Failed to summarize text"
-          : "Network error"
+        err.response ? getErrorMessage(err, "Failed to summarize text") : "Network error"
       );
     } finally {
       setLoading(false);
@@ -212,22 +172,14 @@ export default function TextSummarizer() {
   const submitFeedback = async () => {
     console.log("Submit feedback button");
     try {
-      const res = await axios.patch(
-        `http://localhost:5000/updateSummaryFeedback/${summaryId}`,
-        { rating: selectedRating }
-      );
-      // Using a custom modal/message box instead of alert()
-      showCustomMessage(res.data.message);
+      const res = await updateFeedback(summaryId, selectedRating);
+      showCustomMessage(res.message);
     } catch (err) {
       console.error(
         "Error saving summary",
         err.response ? err.response.data : err.message
       );
-      showCustomMessage(
-        `Error submitting feedback: ${
-          err.response ? err.response.data.error : err.message
-        }`
-      );
+      showCustomMessage(`Error submitting feedback: ${getErrorMessage(err)}`);
     }
   };
 
