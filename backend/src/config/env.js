@@ -14,6 +14,7 @@ const env = {
   jwtSecret: process.env.JWT_SECRET,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "7d",
   mlServiceUrl: process.env.ML_SERVICE_URL || "http://localhost:8000/api/v1",
+  mlTimeoutMs: Number(process.env.ML_TIMEOUT_MS) || 120000,
   corsOrigins: (process.env.CORS_ORIGIN || "http://localhost:5173")
     .split(",")
     .map((o) => o.trim())

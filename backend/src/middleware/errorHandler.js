@@ -23,7 +23,8 @@ function errorHandler(err, req, res, next) {
     message = `Invalid ${err.path}`;
   }
 
-  if (status >= 500) console.error(err);
+  if (status === 500) console.error(err); // unexpected: full stack
+  else if (status > 500) console.warn(`${req.method} ${req.originalUrl} → ${status}: ${message}`); // upstream (ML service)
 
   // Both `message` and `error` are sent so existing frontend error handling keeps working.
   res.status(status).json({ message, error: message, ...(details && { details }) });

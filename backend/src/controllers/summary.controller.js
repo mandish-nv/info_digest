@@ -5,6 +5,12 @@ async function create(req, res) {
   res.status(201).json({ message: "Summary stored successfully!", summary });
 }
 
+/** Runs before the upload middleware so files are never written for summaries the user doesn't own. */
+async function assertOwner(req, res, next) {
+  await summaryService.getOwned(req.params.id, req.user);
+  next();
+}
+
 async function attachFile(req, res) {
   const summary = await summaryService.attachFile(req.params.id, req.user, req.file);
   res.json({ message: "File uploaded and summary updated successfully.", summary });
@@ -15,4 +21,4 @@ async function updateFeedback(req, res) {
   res.json({ message: "Summary feedback updated successfully!", summary });
 }
 
-module.exports = { create, attachFile, updateFeedback };
+module.exports = { create, assertOwner, attachFile, updateFeedback };

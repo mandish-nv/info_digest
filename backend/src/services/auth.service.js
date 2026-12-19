@@ -12,7 +12,9 @@ function toPublicUser(user) {
 }
 
 function signToken(user) {
-  return jwt.sign({ sub: String(user._id), admin: !!user.adminAccess }, env.jwtSecret, {
+  // Only the user id is trusted from the token; roles are re-read from the DB on every request.
+  return jwt.sign({ sub: String(user._id) }, env.jwtSecret, {
+    algorithm: "HS256",
     expiresIn: env.jwtExpiresIn,
   });
 }

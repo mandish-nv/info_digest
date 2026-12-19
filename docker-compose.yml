@@ -1,0 +1,68 @@
+# Local development stack: source is bind-mounted and every service hot-reloads.
+# Usage: docker compose up --build
+name: infodigest
+
+services:
+  mongo:
+    image: mongo:7
+    ports:
+      - "${MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ml-service:
+    build: ./ml-service
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app
+    ports:
+      - "${ML_PORT:-8000}:8000"
+    environment:
+      CORS_ORIGINS: http://localhost:5000,http://localhost:5173
+      DEVICE: cpu
+    volumes:
+      # Includes models/longt5_best_model/ (gitignored weights) when present on the host.
+      - ./ml-service:/app
+
+  backend:
+    build: ./backend
+    command: npm run dev
+    ports:
+      - "${API_PORT:-5000}:5000"
+    environment:
+      PORT: 5000
+      MONGO_URI: mongodb://mongo:27017/omni_digest
+      JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-secret}
+      JWT_EXPIRES_IN: 7d
+      ML_SERVICE_URL: http://ml-service:8000/api/v1
+      ML_TIMEOUT_MS: 120000
+      CORS_ORIGIN: http://localhost:${WEB_PORT:-5173}
+      UPLOAD_DIR: uploads
+    volumes:
+      - ./backend:/app
+      - /app/node_modules # keep the container's Linux modules (bcrypt is native)
+    depends_on:
+      mongo:
+        condition: service_healthy
+      ml-service:
+        condition: service_started
+
+  frontend:
+    build: ./frontend
+    command: npm run dev -- --host 0.0.0.0 --port 5173
+    ports:
+      - "${WEB_PORT:-5173}:5173"
+    environment:
+      # Read by the browser, which runs on the host.
+      VITE_API_URL: http://localhost:${API_PORT:-5000}/api/v1
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+
+volumes:
+  mongo-data:

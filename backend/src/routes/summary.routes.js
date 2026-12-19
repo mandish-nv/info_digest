@@ -9,7 +9,7 @@ const router = Router();
 router.use(requireAuth);
 
 router.post("/", ctrl.create);
-router.post("/:id/file", validateObjectId(), summaryFileUpload, ctrl.attachFile);
+router.post("/:id/file", validateObjectId(), ctrl.assertOwner, summaryFileUpload, ctrl.attachFile);
 router.patch("/:id/feedback", validateObjectId(), ctrl.updateFeedback);
 
 module.exports = router;
